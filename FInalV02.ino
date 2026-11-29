@@ -487,7 +487,7 @@ void setup() {
 }
 
 void loop() {
-  // Marcadores separados permitem executar cada tarefa periodicamente sem bloquear o controle.
+  // Agendadores das tarefas periodicas, sem bloquear o loop principal.
   static uint32_t nextSensorRequestMs = 0;
   static uint32_t nextSensorReadMs = 0;
   static uint32_t nextStatusMs = 0;
@@ -495,11 +495,13 @@ void loop() {
 
   const uint32_t now = millis();
 
+  // Recebe e processa comandos de controle enviados por Bluetooth.
   if (now - nextBluetoothMs >= BT_READ_INTERVAL_MS) {
     nextBluetoothMs = now;
     readBluetooth();
   }
 
+  // Solicita uma conversao e, depois, le as temperaturas dos sensores.
   if (now >= nextSensorRequestMs) {
     requestTemperatures();
     nextSensorRequestMs = now + SENSOR_INTERVAL_MS;
@@ -511,15 +513,20 @@ void loop() {
     readTemperatures();
   }
 
+  // Desliga o aquecedor e trava o sistema se as leituras dos sensores expirarem.
   if (now - state.lastSensorMs > SENSOR_TIMEOUT_MS) {
     state.sensorsHealthy = false;
     state.emergencyStop = true;
     stopSystem("timeout de sensores");
   }
 
+  // Atualiza o tempo restante e encerra o ciclo quando sua duracao termina.
   updateTimer();
+
+  // Atende requisicoes da interface e da API HTTP.
   server.handleClient();
 
+  // Publica periodicamente o estado no monitor serial e no Bluetooth conectado.
   if (now >= nextStatusMs) {
     nextStatusMs = now + STATUS_INTERVAL_MS;
     const String status = buildStatusJson();
@@ -529,5 +536,6 @@ void loop() {
     }
   }
 
+  // Cede tempo ao sistema operacional do ESP32 antes de repetir o ciclo.
   delay(2);
 }
