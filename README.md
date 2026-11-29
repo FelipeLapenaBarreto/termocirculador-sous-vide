@@ -10,7 +10,7 @@ Este projeto contém o firmware do protótipo baseado em ESP32.
 - Leituras individuais de todos os sensores disponíveis para as aplicações.
 - Parada de emergência por sensor da resistência ausente ou temperatura igual ou superior a 80 C.
 - Temporizador não bloqueante.
-- Bluetooth Serial mantido para compatibilidade.
+- Bluetooth Serial para comandos de controle e telemetria.
 - Servidor web local e API HTTP.
 - Modo de configuração via ponto de acesso.
 
@@ -40,8 +40,9 @@ Comandos aceitos:
 - `STOP`
 - `STATUS`
 - `RESET`
-- `<60,3600000>` — compatibilidade legada.
 - `<SET,60,3600>` — temperatura em C e duração em segundos.
+
+O formato legado `<temperatura,duracao_em_ms>` não é aceito.
 
 `STATUS` responde com uma linha JSON contendo `sensors`, uma lista de leituras. Cada elemento inclui `index`, o endereço ROM do DS18B20 em `address` e a temperatura em `temperature`; leituras inválidas são `null`. O índice 4 é o sensor da resistência no protótipo. O mesmo estado é enviado periodicamente pela conexão Bluetooth ativa e pode ser consultado em `GET /api/status`.
 

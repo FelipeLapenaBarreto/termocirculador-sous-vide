@@ -223,12 +223,13 @@ void processCommand(const String &line) {
 
   String payload = command;
   if (payload.startsWith("<") && payload.endsWith(">")) {
-    // Formato legado usado pelo aplicativo original: "<temperatura,duracao_em_ms>".
+    // Remove os delimitadores opcionais do comando "<SET,temperatura_C,duracao_s>".
     payload = payload.substring(1, payload.length() - 1);
   }
 
   int separator = payload.indexOf(',');
   if (separator < 0) {
+    Serial.println("Comando invalido. Use <SET,temperatura_C,duracao_s>.");
     return;
   }
 
@@ -238,24 +239,22 @@ void processCommand(const String &line) {
   second.trim();
   first.toUpperCase();
 
-  if (first.startsWith("SET")) {
-    // Formato recomendado: "<SET,temperatura_em_C,duracao_em_segundos>".
-    float setpoint = second.toFloat();
-    int durationSeparator = second.indexOf(',');
-    if (durationSeparator < 0) {
-      return;
-    }
-    setpoint = second.substring(0, durationSeparator).toFloat();
-    uint32_t seconds = (uint32_t)second.substring(durationSeparator + 1).toInt();
-    startSystem(setpoint, seconds);
+  if (first != "SET") {
+    Serial.println("Comando invalido. Use <SET,temperatura_C,duracao_s>.");
     return;
   }
 
-  float setpoint = first.toFloat();
-  long legacyMillis = second.toInt();
-  if (legacyMillis > 0) {
-    startSystem(setpoint, (uint32_t)(legacyMillis / 1000L));
+  // Formato aceito: "<SET,temperatura_em_C,duracao_em_segundos>".
+  int durationSeparator = second.indexOf(',');
+  if (durationSeparator < 0) {
+    Serial.println("Comando SET invalido. Use <SET,temperatura_C,duracao_s>.");
+    return;
   }
+
+  const float setpoint = second.substring(0, durationSeparator).toFloat();
+  const uint32_t seconds =
+      (uint32_t)second.substring(durationSeparator + 1).toInt();
+  startSystem(setpoint, seconds);
 }
 
 void readBluetooth() {
