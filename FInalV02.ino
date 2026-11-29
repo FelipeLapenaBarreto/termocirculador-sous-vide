@@ -29,6 +29,7 @@ constexpr float MAX_VALID_TEMP_C = 125.0f;
 constexpr float MIN_VALID_TEMP_C = -10.0f;
 constexpr float HYSTERESIS_C = 0.10f;
 constexpr uint8_t MAX_SENSORS = 20;
+constexpr uint32_t MAX_DURATION_SECONDS = 3UL * 24UL * 60UL * 60UL;
 
 // Intervalos usados por millis() para manter o loop principal nao bloqueante.
 constexpr uint32_t SENSOR_INTERVAL_MS = 1000;
@@ -87,7 +88,7 @@ void stopSystem(const char *reason) {
   Serial.printf("Sistema parado: %s\n", reason);
 }
 
-bool startSystem(float setpointC, uint32_t durationSeconds) {
+bool startSystem(float setpointC, uint64_t requestedDurationSeconds) {
   // Nunca permite iniciar um ciclo sem sensor valido ou apos uma parada de emergencia.
   if (!state.sensorsHealthy) {
     Serial.println("Ciclo recusado: sensores nao validados.");
@@ -97,13 +98,21 @@ bool startSystem(float setpointC, uint32_t durationSeconds) {
     Serial.println("Ciclo recusado: reinicializacao de seguranca necessaria.");
     return false;
   }
-  if (durationSeconds == 0 || durationSeconds > 86400UL) {
+  if (requestedDurationSeconds == 0) {
     Serial.println("Duracao invalida.");
     return false;
   }
   if (setpointC < MIN_SETPOINT_C || setpointC > MAX_SETPOINT_C) {
     Serial.printf("Temperatura fora do limite: %.1f C\n", setpointC);
     return false;
+  }
+
+  const uint32_t durationSeconds =
+      requestedDurationSeconds > MAX_DURATION_SECONDS
+          ? MAX_DURATION_SECONDS
+          : (uint32_t)requestedDurationSeconds;
+  if (requestedDurationSeconds > MAX_DURATION_SECONDS) {
+    Serial.println("Duracao limitada ao maximo de 3 dias.");
   }
 
   state.setpointC = setpointC;
@@ -252,9 +261,13 @@ void processCommand(const String &line) {
   }
 
   const float setpoint = second.substring(0, durationSeparator).toFloat();
-  const uint32_t seconds =
-      (uint32_t)second.substring(durationSeparator + 1).toInt();
-  startSystem(setpoint, seconds);
+  const long requestedSeconds =
+      second.substring(durationSeparator + 1).toInt();
+  if (requestedSeconds <= 0) {
+    Serial.println("Duracao invalida.");
+    return;
+  }
+  startSystem(setpoint, (uint64_t)requestedSeconds);
 }
 
 void readBluetooth() {
@@ -288,7 +301,7 @@ String htmlPage() {
            "<div class=\"card\"><h1>Termocirculador</h1>"
            "<div id=\"status\">Carregando...</div>"
            "<label>Temperatura (C)</label><input id=\"temp\" type=\"number\" min=\"40\" max=\"80\" value=\"60\">"
-           "<label>Duracao (minutos)</label><input id=\"minutes\" type=\"number\" min=\"1\" max=\"1440\" value=\"60\">"
+           "<label>Duracao (minutos)</label><input id=\"minutes\" type=\"number\" min=\"1\" max=\"4320\" value=\"60\">"
            "<button onclick=\"startCycle()\">Iniciar</button>"
            "<button onclick=\"stopCycle()\">Parar</button>"
            "<hr><h2>Wi-Fi</h2><label>Rede</label><input id=\"ssid\">"
@@ -370,9 +383,14 @@ void configureWebServer() {
     }
 
     const float setpoint = server.arg("t").toFloat();
-    const uint32_t minutes = (uint32_t)server.arg("m").toInt();
-    if (minutes < 1 || minutes > 1440 ||
-        !startSystem(setpoint, minutes * 60UL)) {
+    const long requestedMinutes = server.arg("m").toInt();
+    if (requestedMinutes < 1) {
+      server.send(400, "application/json", "{\"error\":\"Parametros invalidos\"}");
+      return;
+    }
+
+    const uint64_t requestedSeconds = (uint64_t)requestedMinutes * 60ULL;
+    if (!startSystem(setpoint, requestedSeconds)) {
       server.send(400, "application/json", "{\"error\":\"Parametros invalidos\"}");
       return;
     }

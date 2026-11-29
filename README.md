@@ -28,7 +28,7 @@ A interface web permite informar o nome da rede e a senha. As credenciais são p
 
 - `GET /` — interface web.
 - `GET /api/status` — estado atual e leituras individuais dos sensores em JSON.
-- `POST /api/start?t=60&m=60` — inicia a 60 C por 60 minutos.
+- `POST /api/start?t=60&m=60` — inicia a 60 C por 60 minutos; durações acima de 4320 minutos são limitadas a 3 dias.
 - `POST /api/stop` — para o ciclo.
 - `POST /api/reset` — libera o sistema após uma parada de emergência, somente com sensores válidos.
 - `POST /api/wifi` — salva `ssid` e `password` e reinicia o ESP32.
@@ -40,7 +40,7 @@ Comandos aceitos:
 - `STOP`
 - `STATUS`
 - `RESET`
-- `<SET,60,3600>` — temperatura em C e duração em segundos.
+- `<SET,60,3600>` — temperatura em C e duração em segundos; durações acima de 259200 segundos são limitadas a 3 dias.
 
 O formato legado `<temperatura,duracao_em_ms>` não é aceito.
 
