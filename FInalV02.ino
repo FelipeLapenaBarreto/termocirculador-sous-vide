@@ -73,6 +73,12 @@ void setHeater(bool enabled) {
   enabled = enabled && state.running && state.sensorsHealthy &&
             !state.emergencyStop;
 
+  static bool pinInitialized = false;
+  if (!pinInitialized) {
+    pinMode(OPTOCOUPLER_PIN, OUTPUT);
+    pinInitialized = true;
+  }
+
   if (state.heaterEnabled != enabled) {
     state.heaterEnabled = enabled;
   }
